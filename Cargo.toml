@@ -1,0 +1,27 @@
+[workspace]
+members = ["crates/genome-core", "crates/genome-app"]
+resolver = "2"
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.98"
+repository = "https://github.com/cabal312512/GENOME"
+homepage = "https://github.com/cabal312512/GENOME"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[profile.small]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+
+[profile.tiny]
+inherits = "small"
+opt-level = "z"

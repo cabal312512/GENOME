@@ -1,0 +1,16 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.gif binary
+*.bmp binary
+*.ico binary
+*.otf binary
+*.rgba binary
+*.bin binary
+*.grecipe binary
+*.dna binary
+
+# Preserve verbatim third-party notice whitespace.
+THIRD-PARTY-NOTICES.txt -whitespace
+assets/licenses/* -whitespace

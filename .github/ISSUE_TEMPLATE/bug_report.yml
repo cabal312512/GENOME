@@ -1,0 +1,23 @@
+name: Bug report
+description: Something does not work as expected
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version and Windows version
+      placeholder: GENOME 0.2.0, Windows 11 x64
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps, expected behavior and actual behavior
+      description: Include a small non-sensitive example if needed. Never upload private images or credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Screenshot or error details
+      description: Optional. Include display scaling and GPU/driver when reporting rendering problems.

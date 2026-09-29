@@ -1,0 +1,64 @@
+name: Windows portable
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      CARGO_HOME: ${{ github.workspace }}\.tools\cargo
+      RUSTUP_HOME: ${{ github.workspace }}\.tools\rustup
+      CARGO_TARGET_DIR: ${{ github.workspace }}\target
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Project-local toolchain
+        shell: pwsh
+        run: |
+          $env:TEMP = Join-Path $env:GITHUB_WORKSPACE '.tools\tmp'
+          $env:TMP = $env:TEMP
+          New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
+          rustup toolchain install 1.98.1 --profile minimal --component rustfmt,clippy
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Check, test, build both profiles and verify exports
+        id: package
+        shell: pwsh
+        run: |
+          .\scripts\release.ps1 -UseSystemToolchain
+          $version = (Get-Content .github/release.json -Raw | ConvertFrom-Json).version
+          "asset_dir=artifacts/release-upload/$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-assets
+          path: ${{ steps.package.outputs.asset_dir }}/*
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-assets
+          path: release-assets
+      - name: Verify uploaded bytes and publish release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/publish_release.py release-assets

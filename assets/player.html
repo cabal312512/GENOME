@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>GENOME 路 recipe</title><style>
+:root{color-scheme:light dark;font:13px system-ui;background:#f0f4f3;color:#263339}body{margin:0;min-height:100vh;display:grid;place-content:center;gap:18px}canvas{width:min(76vw,512px);height:auto;image-rendering:pixelated;border-radius:8px}footer{display:flex;gap:16px;align-items:center}button{font:inherit;color:inherit;background:transparent;border:1px solid #87928c;border-radius:5px;padding:6px 14px;cursor:pointer}input{accent-color:#187665;flex:1}small{opacity:.6}@media(prefers-color-scheme:dark){:root{background:#171c1e;color:#ecebe5}}
+</style><canvas id="view" width="256" height="256"></canvas><footer><button id="play">Pause</button><input id="time" type="range" min="0" max="1024" value="0"><small>GENOME</small></footer>
+<script id="genome-runtime">
+"use strict";
+const DNA=__DNA__, SIN=__SINE__;
+function decode(b){let end=b.length-4,crc=0xffffffff;for(let i=0;i<end;i++){crc^=b[i];for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}let expected=(b[end]|b[end+1]<<8|b[end+2]<<16|b[end+3]<<24)>>>0;if((~crc>>>0)!==expected)throw Error('Recipe checksum');
+let i=5;const byte=()=>{if(i>=end)throw Error('Truncated recipe');return b[i++];},word=()=>byte()|(byte()<<8),signed=v=>v>127?v-256:v,short=v=>v>32767?v-65536:v;
+if(b.length>8192||b.slice(0,5).join()!=[71,82,69,67,1].join())throw Error('Recipe version');
+let r={kind:byte(),width:word(),height:word(),seed:(word()|word()<<16)>>>0,period:word(),density:byte(),shear:signed(byte()),warp:byte(),gain:word(),phase:word(),motion:signed(byte()),shade:byte()};
+if(r.kind===0){r.mean=[byte(),byte(),byte()];let n=byte();if(n<1||n>48)throw Error('Terms');r.terms=[];for(let k=0;k<n;k++)r.terms.push({x:signed(byte()),y:signed(byte()),co:[short(word()),short(word()),short(word())],si:[short(word()),short(word()),short(word())]});}
+else if(r.kind===1){r.w=byte();r.h=byte();let n=byte();if(r.w<1||r.h<1||r.w>64||r.h>64||n<1||n>16)throw Error('Grid');r.palette=[];for(let k=0;k<n;k++)r.palette.push([byte(),byte(),byte()]);let count=r.w*r.h;r.indices=[];for(let k=0;k<Math.ceil(count/2);k++){let v=byte();r.indices.push(v&15,v>>4);}r.indices.length=count;for(let k=0;k<Math.ceil(count/8);k++)byte();if(r.indices.some(v=>v>=n))throw Error('Palette index');}
+else throw Error('Recipe type');if(i!==end)throw Error('Trailing bytes');return r;}
+const mod=v=>((v%1024)+1024)%1024,sin=v=>SIN[mod(v)],tr=Math.trunc,clamp=v=>Math.max(0,Math.min(255,v));
+function sample(r,x,y,t){t=mod(t);y=mod(y);x=mod(x);let u=x*r.density+r.shear*y+tr(r.warp*sin(y+t)/32767),v=y*r.density;
+if(r.kind===0){let sum=[0,0,0];r.terms.forEach((a,i)=>{let hash=(Math.imul((r.seed+i*131)>>>0,1664525)+1013904223)>>>0;let p=a.x*u+a.y*v+t*r.motion*(hash%3+1)+tr((hash%1024)*r.phase/1024);for(let c=0;c<3;c++)sum[c]+=a.co[c]*sin(p+256)+a.si[c]*sin(p);});return sum.map((v,c)=>clamp(r.mean[c]+tr(v*r.gain/(32767*16*256))));}
+let xx=tr(mod(u)*r.w/1024),yy=tr(mod(v)*r.h/1024),base=r.palette[r.indices[yy*r.w+xx]],shade=tr(r.shade*sin(u*3+v*2+t*r.motion)/32767);return base.map(c=>clamp(c+shade));}
+const fieldCache=new WeakMap();
+function renderFrame(r,w,h,t){let rgb=new Uint8Array(w*h*3);t=mod(t);
+if(r.kind===0){let tables=fieldCache.get(r);if(!tables){tables=r.terms.map(a=>[0,1,2].map(c=>Int32Array.from({length:1024},(_,i)=>a.co[c]*SIN[(i+256)&1023]+a.si[c]*SIN[i])));fieldCache.set(r,tables);}
+let sums=[new Float64Array(w*h),new Float64Array(w*h),new Float64Array(w*h)];
+for(let k=0;k<r.terms.length;k++){let a=r.terms[k],lut=tables[k],hash=(Math.imul((r.seed+k*131)>>>0,1664525)+1013904223)>>>0,phase=t*r.motion*(hash%3+1)+tr((hash%1024)*r.phase/1024);
+let xs=Int32Array.from({length:w},(_,x)=>a.x*tr(x*1024/w)*r.density);
+for(let y=0;y<h;y++){let v=tr(y*1024/h),base=a.x*(r.shear*v+tr(r.warp*SIN[(v+t)&1023]/32767))+a.y*v*r.density+phase;
+for(let x=0;x<w;x++){let i=y*w+x,p=(xs[x]+base)&1023;sums[0][i]+=lut[0][p];sums[1][i]+=lut[1][p];sums[2][i]+=lut[2][p];}}}
+for(let i=0;i<w*h;i++)for(let c=0;c<3;c++)rgb[i*3+c]=clamp(r.mean[c]+tr(sums[c][i]*r.gain/(32767*16*256)));return rgb;}
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){let c=sample(r,tr(x*1024/w),tr(y*1024/h),t);rgb.set(c,(y*w+x)*3);}return rgb;}
+const recipe=decode(DNA);globalThis.genome={recipe,DNA,renderFrame,sample};
+if(typeof document!=='undefined'){let canvas=document.getElementById('view'),ctx=canvas.getContext('2d'),slider=document.getElementById('time'),button=document.getElementById('play'),playing=true,start=performance.now(),held=0;
+canvas.width=recipe.width;canvas.height=recipe.height;function paint(t){let rgb=renderFrame(recipe,canvas.width,canvas.height,t),frame=ctx.createImageData(canvas.width,canvas.height);for(let i=0;i<rgb.length/3;i++){frame.data.set(rgb.subarray(i*3,i*3+3),i*4);frame.data[i*4+3]=255;}ctx.putImageData(frame,0,0);canvas.dataset.frame=String(t);canvas.dataset.bytes=String(DNA.length);}
+button.onclick=()=>{playing=!playing;button.textContent=playing?'Pause':'Play';start=performance.now()-held/1024*recipe.period;};slider.oninput=()=>{held=Number(slider.value);playing=false;button.textContent='Play';paint(held);};
+function loop(now){if(playing){held=tr((now-start)%recipe.period/recipe.period*1024);slider.value=held;paint(held);}requestAnimationFrame(loop);}paint(0);requestAnimationFrame(loop);}
+</script></html>

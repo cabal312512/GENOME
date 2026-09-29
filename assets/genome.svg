@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs><linearGradient id="body" x2="0" y2="1"><stop stop-color="#354047"/><stop offset="1" stop-color="#1c252a"/></linearGradient>
+    <mask id="g"><rect x="62" y="58" width="132" height="140" rx="36" fill="white"/><rect x="86" y="82" width="84" height="92" rx="18" fill="black"/><path d="M139 50H204V116H139Z" fill="black"/><path d="M129 116H194V159H170V140H129Z" fill="white"/></mask>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#body)"/>
+  <rect width="256" height="256" mask="url(#g)" fill="#f5f4ed"/>
+  <rect x="171" y="61" width="25" height="25" rx="5" fill="#50bea4"/>
+<!-- source lineage ab329e77c668a8046fa62c417713b3f6 -->
+</svg>

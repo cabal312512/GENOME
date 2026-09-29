@@ -1,0 +1,11 @@
+[package]
+name = "genome-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Bounded image DNA, editable recipes and CPU fitting algorithms"
+publish = false
+
+[dependencies]
