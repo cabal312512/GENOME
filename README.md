@@ -1,3 +1,9 @@
+<div align="center">
+  <img src=".github/ai-slop-banner.svg" alt="THIS IS AI SLOP — Built largely or entirely by AI" width="780">
+</div>
+
+---
+
 <p align="center"><img src="assets/genome.svg" width="72" alt="GENOME"></p>
 <h1 align="center">GENOME</h1>
 <p align="center">A small offline studio for image DNA, editable patterns and looping materials.</p>
